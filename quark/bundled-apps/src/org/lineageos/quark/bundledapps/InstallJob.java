@@ -57,27 +57,31 @@ public final class InstallJob extends JobService {
                     if (Thread.currentThread().isInterrupted()) break;
                     JSONObject app = apps.getJSONObject(i);
                     String pkg = app.getString("package");
-                    if (prefs.getBoolean(pkg + ".done", false)) continue;
+                    long bundledVersion = app.getLong("versionCode");
+                    // A versioned state lets an opt-in bundled update run after a ROM upgrade.
+                    String stateKey = app.optBoolean("replaceOlder")
+                            ? pkg + "." + bundledVersion : pkg;
+                    if (prefs.getBoolean(stateKey + ".done", false)) continue;
                     try {
                         PackageInfo installed = getPackageManager().getPackageInfo(pkg, 0);
-                        if (installed.getLongVersionCode() >= app.getLong("versionCode")) {
-                            prefs.edit().putBoolean(pkg + ".done", true).commit();
+                        if (installed.getLongVersionCode() >= bundledVersion) {
+                            prefs.edit().putBoolean(stateKey + ".done", true).commit();
                             Log.i(TAG, pkg + ": existing version retained");
                             continue;
                         }
                     } catch (PackageManager.NameNotFoundException absent) {
                         // Install the bundled copy only when absent or older.
                     }
-                    int attempts = prefs.getInt(pkg + ".attempts", 0);
+                    int attempts = prefs.getInt(stateKey + ".attempts", 0);
                     if (attempts >= 3) {
                         Log.w(TAG, pkg + ": retry limit reached; no further automatic attempts");
                         continue;
                     }
-                    if (!prefs.edit().putInt(pkg + ".attempts", attempts + 1).commit())
+                    if (!prefs.edit().putInt(stateKey + ".attempts", attempts + 1).commit())
                         throw new IllegalStateException("Could not save installation attempt");
                     try {
                         install(app);
-                        prefs.edit().putBoolean(pkg + ".done", true).commit();
+                        prefs.edit().putBoolean(stateKey + ".done", true).commit();
                         Log.i(TAG, pkg + ": installed as a user app");
                     } catch (InterruptedException stopped) {
                         Thread.currentThread().interrupt();
