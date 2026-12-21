@@ -305,8 +305,8 @@ public final class PhotoHdr {
                     images[i] = capture(device, repeating, handler, levels[i]);
                 }
                 restore();
-                save(context, images, (orientation - 90 * rotation + 360) % 360);
-                toast(context, "Foto HDR salva.");
+                boolean fused = save(context, images, (orientation - 90 * rotation + 360) % 360);
+                toast(context, fused ? "Foto HDR salva." : "Foto salva sem fusão HDR.");
             } catch (InterruptedException stopped) {
                 Thread.currentThread().interrupt();
             } catch (Exception error) {
@@ -390,13 +390,18 @@ public final class PhotoHdr {
         if (value != null) output.set(key, value);
     }
 
-    private static void save(Context context, byte[][] photos, int degrees) throws IOException {
+    private static boolean save(Context context, byte[][] photos, int degrees) throws IOException {
         File temp = File.createTempFile("hdr-", ".jpg", context.getCacheDir());
         Uri item = null;
         boolean committed = false;
+        boolean fused = true;
         try {
             try (OutputStream stream = new FileOutputStream(temp)) {
                 ExposureFusion.write(photos, stream);
+            } catch (ExposureFusion.BracketRejected rejected) {
+                Log.w(TAG, "HDR rejected: " + rejected.getMessage());
+                Files.write(temp.toPath(), photos[1]);
+                fused = false;
             }
             if (Thread.currentThread().isInterrupted()) throw new IOException("Captura cancelada.");
             ExifInterface exif = new ExifInterface(temp.toString());
@@ -407,7 +412,7 @@ public final class PhotoHdr {
             exif.setAttribute(ExifInterface.TAG_ORIENTATION, Integer.toString(orientation));
             exif.saveAttributes();
             ContentValues values = new ContentValues();
-            values.put(MediaStore.Images.Media.DISPLAY_NAME, "IMG_HDR_" + System.currentTimeMillis() + ".jpg");
+            values.put(MediaStore.Images.Media.DISPLAY_NAME, (fused ? "IMG_HDR_" : "IMG_") + System.currentTimeMillis() + ".jpg");
             values.put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg");
             values.put(MediaStore.Images.Media.RELATIVE_PATH, "DCIM/Camera");
             values.put(MediaStore.Images.Media.IS_PENDING, 1);
@@ -423,7 +428,8 @@ public final class PhotoHdr {
                 throw new IOException("Falha ao publicar a foto.");
             }
             committed = true;
-            Log.i(TAG, "jpeg saved");
+            Log.i(TAG, fused ? "jpeg saved" : "neutral jpeg saved");
+            return fused;
         } finally {
             if (!committed && item != null) context.getContentResolver().delete(item, null, null);
             temp.delete();

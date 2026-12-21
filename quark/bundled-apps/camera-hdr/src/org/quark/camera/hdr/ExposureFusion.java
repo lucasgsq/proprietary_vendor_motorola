@@ -10,6 +10,12 @@ import java.io.IOException;
 import java.io.OutputStream;
 
 final class ExposureFusion {
+    static final class BracketRejected extends IOException {
+        BracketRejected(String reason) {
+            super(reason);
+        }
+    }
+
     private static final int STRIPE = 96;
     private static final int GRID = 24;
     private static final int SAMPLE = 16;
@@ -50,7 +56,7 @@ final class ExposureFusion {
             }
         }
         if (best < 0.36 || Math.abs(bestX) == 6 || Math.abs(bestY) == 6) {
-            throw new IOException("Mantenha o Quark parado durante as três fotos.");
+            throw new BracketRejected("Mantenha o Quark parado durante as três fotos.");
         }
         return new int[]{bestX, bestY};
     }
@@ -107,7 +113,7 @@ final class ExposureFusion {
             if (luma[1] - luma[0] < 5 || luma[2] - luma[1] < 5) {
                 Log.w("QuarkHdr", "bracket luma=" + Math.round(luma[0]) + "/"
                         + Math.round(luma[1]) + "/" + Math.round(luma[2]));
-                throw new IOException("A cena não produziu três exposições distintas.");
+                throw new BracketRejected("A cena não produziu três exposições distintas.");
             }
             int[][] offsets = {align(thumbnails[1], thumbnails[0], w, h), {0, 0},
                     align(thumbnails[1], thumbnails[2], w, h)};
