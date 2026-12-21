@@ -1,9 +1,9 @@
 [
   {
     "package": "com.motorola.camera2",
-    "versionCode": 470304154,
+    "versionCode": 470304155,
     "size": 112000301,
-    "sha256": "8ab871c39b316c019ee2dc75d7f612302be7e7a6bda28b8d11ff87d13de65e56",
+    "sha256": "711890212277a3746466fdd7ca42e5b29f1ca61060632ae9dc6afd2300349263",
     "gzip": true,
     "parts": [
       "camera.apk.gz.part0",
